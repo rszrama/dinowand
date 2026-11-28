@@ -1,5 +1,7 @@
 # Dino Wand
 
+Version **1**. Each feature PR bumps `GAME_VERSION` in `index.html` by 1, then updates this line and [CHANGELOG.md](CHANGELOG.md).
+
 A low-poly first-person browser game: explore a village, shoot your wand, collect coins, and take down dinosaurs — including flying pterodactyls and the Ancient Tyrant.
 
 **Play it here:** https://rszrama.github.io/dinowand/
@@ -10,6 +12,14 @@ Dinosaurs spawn, alert their pack, and hunt you down. Collect coins from crates 
 
 Choose **Easy** or **Hard** on the start, death, or victory screen. Shops (the turret keeper, the healer, and the wand shrines) are safe zones — hostiles pause while you buy.
 
+Your victories and best runs are saved in the browser (separate Easy and Hard bests). The best run is the fastest completion, with the most coins collected breaking a tie. The start and victory screens show your totals, and a **New best!** note appears when you beat a record.
+
+## Wands
+
+- **Spark:** 1 damage, 0.16s between shots
+- **Inferno:** 5 damage plus splash, 1.85s cooldown
+- **Tempest:** three bolts spread ±4.5°, 0.6 damage each (below Spark's 1), 0.38s between volleys
+
 A translucent bar just above the wand / turret buttons shows the direction of hostiles that have spotted you. The center is straight ahead; the ends are almost directly behind you (179° left or right). The scale is tighter in front, so a small move near the center is a smaller angle than the same move near an edge. Each alerted, charging, diving, or attacking dino, raptor, pterodactyl, or the boss gets a dot — wanderers do not. The boss dot is larger and red, pterodactyls are cyan, and closer threats appear brighter and can pulse. The bar stays very faint when nothing is after you.
 
 ## Controls
@@ -17,7 +27,7 @@ A translucent bar just above the wand / turret buttons shows the direction of ho
 ### Desktop
 
 - **WASD** walk / strafe, **Shift** run, **mouse** look (click to lock the pointer)
-- **Click** or hold to shoot your wand
+- **Click** or **hold** the mouse button to shoot your wand (fires at that wand's rate; turret slot 4 still places one turret per click)
 - **1 / 2 / 3** switch wands, **4** place a turret, **E** buy from shrines or shops
 - **Esc** or click out of the window to pause
 
