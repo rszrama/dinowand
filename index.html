@@ -195,6 +195,38 @@
       margin-bottom: 22px;
       letter-spacing: 0.04em;
     }
+    .game-version {
+      margin: -16px 0 18px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: rgba(200, 232, 180, 0.55);
+      text-transform: lowercase;
+    }
+    .career-stats {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      background: rgba(8, 14, 10, 0.28);
+      border: 1px solid rgba(226, 195, 106, 0.28);
+      text-align: left;
+    }
+    .career-stats .career-line {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #c8e8b4;
+      letter-spacing: 0.03em;
+    }
+    .career-stats .career-line + .career-line { margin-top: 2px; }
+    .career-stats .career-best { color: #ffe58a; }
+    .new-best {
+      display: none;
+      margin: 0 0 14px;
+      font-size: 16px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffe58a;
+      text-shadow: 0 0 10px rgba(255, 210, 74, 0.45);
+    }
+    .new-best.show { display: block; }
     .panel p, .panel li {
       font-size: 15px;
       line-height: 1.5;
@@ -744,6 +776,10 @@
         text-shadow: 0 2px 0 #6a4a10;
       }
       .panel .tag { font-size: 12px; margin-bottom: 8px; }
+      .game-version { margin: -4px 0 6px; font-size: 10px; }
+      .career-stats { margin: 0 0 8px; padding: 6px 8px; }
+      .career-stats .career-line { font-size: 12px; }
+      .new-best { font-size: 13px; margin-bottom: 6px; }
       .panel p, .panel li { font-size: 13px; line-height: 1.35; }
       .panel p { margin-bottom: 8px !important; }
       .controls { margin: 0 0 8px; gap: 3px 14px; }
@@ -765,7 +801,9 @@
         grid-template-areas:
           "title controls"
           "tag controls"
+          "version controls"
           "blurb controls"
+          "stats controls"
           "modes controls"
           "play controls";
         column-gap: 20px;
@@ -775,8 +813,10 @@
       }
       #overlay-start .panel > h1 { grid-area: title; }
       #overlay-start .panel > .tag { grid-area: tag; margin-bottom: 4px; }
+      #overlay-start .panel > .game-version { grid-area: version; margin: 0 0 2px; }
       #overlay-start .panel > .controls { grid-area: controls; margin: 0; align-self: center; }
       #overlay-start .panel > p { grid-area: blurb; }
+      #overlay-start .panel > .career-stats { grid-area: stats; }
       #overlay-start .panel > .mode-row { grid-area: modes; justify-content: flex-start; margin: 4px 0 6px; }
       #overlay-start .panel > #btn-start { grid-area: play; justify-self: start; }
     }
@@ -871,11 +911,12 @@
     <div class="panel">
       <h1>DINO WAND</h1>
       <div class="tag">A tiny low-poly romp</div>
+      <div id="game-version" class="game-version"></div>
       <ul class="controls">
         <li><span>WASD</span> Walk / strafe</li>
         <li><span>Shift</span> Run</li>
         <li><span>Mouse</span> Look around</li>
-        <li><span>Click</span> Shoot your wand</li>
+        <li><span>Click / hold</span> Shoot your wand</li>
         <li><span>1 / 2 / 3</span> Switch wands</li>
         <li><span>4</span> Select turret (click to place)</li>
         <li class="desktop-help"><span>E</span> Buy from shrines or shops</li>
@@ -883,6 +924,7 @@
         <li class="touch-help"><span>Fire</span> Shoot, or auto-fires on a target</li>
       </ul>
       <p style="margin-bottom:16px">Break crates for coins, visit shrines, the turret shop, and the healer for extra hearts. Defeat 25 dinos to summon the Tyrant!</p>
+      <div id="career-stats" class="career-stats"></div>
       <div class="mode-row">
         <button type="button" class="mode-btn" data-mode="easy">Easy</button>
         <button type="button" class="mode-btn" data-mode="hard">Hard</button>
@@ -915,7 +957,9 @@
       <div class="victory-title">You defeated the Tyrant!</div>
       <div class="scoreline" style="margin-bottom:8px">Coins collected: <span id="win-coins">0</span></div>
       <div class="scoreline" style="margin-top:0;margin-bottom:8px;color:#b6f59a">Dinos defeated: <span id="win-dinos">0</span></div>
-      <div class="scoreline" style="margin-top:0;margin-bottom:16px;color:#c8e8b4">Time: <span id="win-time">0:00</span></div>
+      <div class="scoreline" style="margin-top:0;margin-bottom:8px;color:#c8e8b4">Time: <span id="win-time">0:00</span></div>
+      <div id="win-new-best" class="new-best">New best!</div>
+      <div id="win-career-stats" class="career-stats" style="margin-bottom:16px"></div>
       <div class="action-row">
         <div class="mode-row">
           <button type="button" class="mode-btn" data-mode="easy">Easy</button>
@@ -935,6 +979,8 @@
   <script type="module">
 import * as THREE from "three";
 
+const GAME_VERSION = 1;
+const STATS_KEY = "dinowand.stats.v1";
 const SKY = 0x87c6e8;
 const WALK_SPEED = 5.4;
 const RUN_SPEED = 9.4;
@@ -1070,6 +1116,7 @@ let bossPending = false;
 let touchMode = false;
 const touchStick = { x: 0, y: 0 };
 let fireHeld = false;
+let mouseFireHeld = false;
 const touchPointers = new Map();
 
 const scene = new THREE.Scene();
@@ -1516,16 +1563,16 @@ const WAND_DEFS = [
   {
     id: 2, name: "Inferno Wand", short: "Inferno",
     unlocked: false, price: 15,
-    fireGap: 2.3, damage: 5, splash: 2.8, splashDamage: 2,
+    fireGap: 1.85, damage: 5, splash: 2.8, splashDamage: 2,
     speed: 22, life: 1.55, scale: 1.85,
     spread: 0, color: 0xff6a2a, light: 0xff5510,
   },
   {
     id: 3, name: "Tempest Wand", short: "Tempest",
     unlocked: false, price: 10,
-    fireGap: 0.38, damage: 1, splash: 0, splashDamage: 0,
+    fireGap: 0.38, damage: 0.6, splash: 0, splashDamage: 0,
     speed: 30, life: 1.15, scale: 0.95,
-    spread: (9 * Math.PI) / 180, color: 0x7be7ff, light: 0x3ad4ff,
+    spread: (4.5 * Math.PI) / 180, color: 0x7be7ff, light: 0x3ad4ff,
   },
 ];
 let activeWand = 1;
@@ -3842,6 +3889,95 @@ function steerDino(d, tx, tz, speed, dt, turnStyle, turnRate) {
   return md;
 }
 
+function defaultStats() {
+  return {
+    victories: { easy: 0, hard: 0 },
+    best: { easy: null, hard: null },
+  };
+}
+
+function normalizeStats(data) {
+  const stats = defaultStats();
+  if (!data || typeof data !== "object") return stats;
+  const wins = data.victories || {};
+  stats.victories.easy = Math.max(0, wins.easy | 0);
+  stats.victories.hard = Math.max(0, wins.hard | 0);
+  for (const mode of ["easy", "hard"]) {
+    const b = data.best && data.best[mode];
+    if (b && Number.isFinite(b.time) && b.time >= 0 && Number.isFinite(b.coins)) {
+      stats.best[mode] = { time: b.time, coins: Math.max(0, b.coins | 0) };
+    }
+  }
+  return stats;
+}
+
+function loadStats() {
+  try {
+    const raw = localStorage.getItem(STATS_KEY);
+    if (!raw) return defaultStats();
+    return normalizeStats(JSON.parse(raw));
+  } catch (err) {
+    return defaultStats();
+  }
+}
+
+function saveStats(stats) {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function isBetterRun(next, prev) {
+  if (!prev) return true;
+  if (next.time < prev.time - 1e-6) return true;
+  if (Math.abs(next.time - prev.time) <= 1e-6 && next.coins > prev.coins) return true;
+  return false;
+}
+
+function recordVictory(mode, timeSec, coins) {
+  const stats = loadStats();
+  if (mode !== "easy" && mode !== "hard") mode = "hard";
+  stats.victories[mode] = (stats.victories[mode] || 0) + 1;
+  const run = { time: Math.round(Math.max(0, timeSec) * 100) / 100, coins: Math.max(0, coins | 0) };
+  const isBest = isBetterRun(run, stats.best[mode]);
+  if (isBest) stats.best[mode] = run;
+  saveStats(stats);
+  return { stats, isBest, run, mode };
+}
+
+function fillCareerStatsEl(el, stats) {
+  if (!el) return;
+  stats = stats || loadStats();
+  const easyW = stats.victories.easy || 0;
+  const hardW = stats.victories.hard || 0;
+  const total = easyW + hardW;
+  const lines = [];
+  lines.push(`<div class="career-line">Victories: ${total} <span style="opacity:0.8">(Easy ${easyW} · Hard ${hardW})</span></div>`);
+  for (const mode of ["easy", "hard"]) {
+    const b = stats.best[mode];
+    if (!b) continue;
+    const label = mode === "easy" ? "Easy" : "Hard";
+    lines.push(`<div class="career-line career-best">Best ${label}: ${formatTime(b.time)} · ${b.coins} coin${b.coins === 1 ? "" : "s"}</div>`);
+  }
+  if (total === 0) {
+    lines.splice(1, 0, `<div class="career-line" style="opacity:0.75">No best run yet</div>`);
+  }
+  el.innerHTML = lines.join("");
+}
+
+function refreshCareerStatsUI(opts = {}) {
+  const stats = loadStats();
+  const ver = $("game-version");
+  if (ver) ver.textContent = "v" + GAME_VERSION;
+  fillCareerStatsEl($("career-stats"), stats);
+  fillCareerStatsEl($("win-career-stats"), stats);
+  const callout = $("win-new-best");
+  if (callout) callout.classList.toggle("show", !!opts.newBest);
+}
+
 function loadDifficulty() {
   try {
     const v = localStorage.getItem("dinoWandDifficulty");
@@ -4603,6 +4739,7 @@ function startPlay(lock = true) {
   }
   shootLockUntil = performance.now() + 250;
   fireHeld = false;
+  mouseFireHeld = false;
   if (lock && !touchMode) requestLock();
   updateRotateHint();
 }
@@ -4611,6 +4748,7 @@ function pauseGame() {
   if (state !== "playing") return;
   state = "paused";
   fireHeld = false;
+  mouseFireHeld = false;
   clearTouchPointers();
   overlayStart.querySelector("h1").textContent = "PAUSED";
   overlayStart.querySelector(".tag").textContent = touchMode ? "Tap Play to keep exploring" : "Click to keep exploring";
@@ -4936,6 +5074,8 @@ function onDeath(cause, killer) {
   }
   deathCoinsEl.textContent = String(coinsCollected);
   if (deathDinosEl) deathDinosEl.textContent = String(dinosDefeated);
+  mouseFireHeld = false;
+  fireHeld = false;
   if (typeof clearTouchPointers === "function") clearTouchPointers();
   try {
     if (document.exitPointerLock) document.exitPointerLock();
@@ -4948,11 +5088,17 @@ function onVictory() {
   if (state === "victory" || state === "dead") return;
   state = "victory";
   turretGhost.root.visible = false;
+  mouseFireHeld = false;
+  fireHeld = false;
+  const result = recordVictory(difficulty, runTime, coinsCollected);
   winCoinsEl.textContent = String(coinsCollected);
   winDinosEl.textContent = String(dinosDefeated);
   winTimeEl.textContent = formatTime(runTime);
+  refreshCareerStatsUI({ newBest: result.isBest });
   show(overlayVictory);
-  if (document.exitPointerLock) document.exitPointerLock();
+  try {
+    if (document.exitPointerLock) document.exitPointerLock();
+  } catch (err) { /* ignore */ }
   beep(523, 0.14, "triangle", 0.06);
   setTimeout(() => beep(659, 0.14, "triangle", 0.06), 120);
   setTimeout(() => beep(784, 0.28, "triangle", 0.07, 1046), 240);
@@ -5060,9 +5206,17 @@ document.addEventListener("mousemove", (e) => {
 renderer.domElement.addEventListener("mousedown", (e) => {
   if (e.button !== 0) return;
   if (state === "playing" && document.pointerLockElement === renderer.domElement) {
-    if (activeWand === 4) tryPlaceTurret();
-    else shootWand();
+    if (activeWand === 4) {
+      mouseFireHeld = false;
+      tryPlaceTurret();
+    } else {
+      mouseFireHeld = true;
+      shootWand();
+    }
   }
+});
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) mouseFireHeld = false;
 });
 
 btnStart.addEventListener("click", () => startPlay(!touchMode));
@@ -5077,6 +5231,7 @@ document.addEventListener("pointerlockchange", () => {
     relockPointerIfNeeded();
     return;
   }
+  mouseFireHeld = false;
   if (state === "playing") pauseGame();
 });
 
@@ -5346,9 +5501,13 @@ function hostileUnderCrosshair() {
 }
 
 function updateAutoFire() {
-  if (!touchMode || state !== "playing") return;
+  if (state !== "playing") return;
   if (activeWand === 4) return;
-  if (fireHeld || hostileUnderCrosshair()) shootWand();
+  if (touchMode) {
+    if (fireHeld || hostileUnderCrosshair()) shootWand();
+    return;
+  }
+  if (mouseFireHeld) shootWand();
 }
 
 function updateTouchChrome() {
@@ -6046,7 +6205,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   time += dt;
-  if (state === "playing") runTime += dt;
+  if (state === "playing" && !victoryAt) runTime += dt;
   if (victoryAt && time >= victoryAt && state === "playing") scoopCoinsAndVictory();
   updateShopSafety();
   updatePlayer(dt);
@@ -6072,6 +6231,7 @@ updateHeartsHUD();
 loadDifficulty();
 bindDifficultyButtons();
 refreshDifficultyUI();
+refreshCareerStatsUI();
 refreshWandBar();
 window.__dinoWand = {
   get state() { return state; },
@@ -6163,6 +6323,21 @@ window.__dinoWand = {
   },
   get difficulty() { return difficulty; },
   setDifficulty,
+  GAME_VERSION,
+  STATS_KEY,
+  loadStats,
+  saveStats,
+  recordVictory,
+  refreshCareerStatsUI,
+  defaultStats,
+  get runTime() { return runTime; },
+  setRunTime(n) { runTime = Math.max(0, n); },
+  get coinsCollected() { return coinsCollected; },
+  setCoinsCollected(n) { coinsCollected = Math.max(0, n | 0); },
+  get mouseFireHeld() { return mouseFireHeld; },
+  setMouseFireHeld(v) { mouseFireHeld = !!v; },
+  get fireHeld() { return fireHeld; },
+  onVictory,
   isSolidAt,
   houses,
   trees,
