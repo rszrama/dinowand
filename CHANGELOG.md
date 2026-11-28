@@ -2,6 +2,12 @@
 
 Each feature PR bumps `GAME_VERSION` in `index.html` by 1, adds a section here, and updates the version in the README. The start screen reads `GAME_VERSION` and shows it as "v1", "v2", and so on.
 
+## 2
+
+- Placing your last turret switches back to the wand you were using before you selected turrets, instead of always returning to Spark.
+- The mobile left joystick stays in a fixed spot in the lower left. The knob still follows your finger's direction if you slide past the rim, and movement speed scales from a walk on a light push to a run at the edge.
+- Start-screen and README mobile instructions no longer say you always run.
+
 ## 1
 
 First versioned release.
