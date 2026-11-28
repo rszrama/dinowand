@@ -566,8 +566,8 @@
     #touch-right { right: max(10px, env(safe-area-inset-right)); align-items: flex-end; }
     #touch-move-zone {
       position: relative;
-      width: min(58vw, 82vh, 400px);
-      height: min(58vw, 82vh, 400px);
+      width: min(56vw, 58vh, 280px);
+      height: min(56vw, 58vh, 280px);
       pointer-events: auto;
       touch-action: none;
     }
@@ -580,9 +580,6 @@
       pointer-events: auto;
       touch-action: none;
       z-index: 1;
-    }
-    #touch-dpad.returning {
-      transition: transform 0.18s ease-out;
     }
     #touch-dpad .dpad-ring {
       position: absolute;
@@ -751,8 +748,8 @@
     body.touch-mode .desktop-help { display: none; }
     @media (orientation: portrait) {
       body.touch-mode #touch-move-zone {
-        width: min(64vw, 42vh, 360px);
-        height: min(64vw, 42vh, 360px);
+        width: min(62vw, 38vh, 270px);
+        height: min(62vw, 38vh, 270px);
       }
       body.touch-mode #touch-dpad {
         width: min(56vw, 32vh, 230px);
@@ -920,7 +917,7 @@
         <li><span>1 / 2 / 3</span> Switch wands</li>
         <li><span>4</span> Select turret (click to place)</li>
         <li class="desktop-help"><span>E</span> Buy from shrines or shops</li>
-        <li class="touch-help"><span>Stick</span> Move (always runs) · keeps tracking after you slide off it</li>
+        <li class="touch-help"><span>Stick</span> Light push walks · push to the edge to run</li>
         <li class="touch-help"><span>Fire</span> Shoot, or auto-fires on a target</li>
       </ul>
       <p style="margin-bottom:16px">Break crates for coins, visit shrines, the turret shop, and the healer for extra hearts. Defeat 25 dinos to summon the Tyrant!</p>
@@ -979,7 +976,7 @@
   <script type="module">
 import * as THREE from "three";
 
-const GAME_VERSION = 1;
+const GAME_VERSION = 2;
 const STATS_KEY = "dinowand.stats.v1";
 const SKY = 0x87c6e8;
 const WALK_SPEED = 5.4;
@@ -1576,6 +1573,7 @@ const WAND_DEFS = [
   },
 ];
 let activeWand = 1;
+let lastWand = 1;
 let wandReadyAt = [0, 0, 0, 0];
 let switchAnim = 0;
 let toastTimer = 0;
@@ -4068,6 +4066,7 @@ function trySelectWand(id) {
       return;
     }
     if (activeWand === 4) return;
+    if (activeWand === 1 || activeWand === 2 || activeWand === 3) lastWand = activeWand;
     activeWand = 4;
     switchAnim = 1;
     for (const k of [1, 2, 3, 4]) if (wandModels[k]) wandModels[k].visible = (k === 4);
@@ -4261,6 +4260,7 @@ function tryBuyNearby() {
 
 function resetWands() {
   activeWand = 1;
+  lastWand = 1;
   turretStock = 0;
   wandReadyAt = [0, 0, 0, 0];
   switchAnim = 0;
@@ -4339,9 +4339,10 @@ function tryPlaceTurret() {
   placeTurretAt(spot.x, spot.z, spot.heading);
   turretStock -= 1;
   if (turretStock <= 0) {
-    activeWand = 1;
+    const back = (lastWand >= 1 && lastWand <= 3 && WAND_DEFS[lastWand - 1] && WAND_DEFS[lastWand - 1].unlocked) ? lastWand : 1;
+    activeWand = back;
     switchAnim = 1;
-    for (const k of [1, 2, 3, 4]) if (wandModels[k]) wandModels[k].visible = (k === 1);
+    for (const k of [1, 2, 3, 4]) if (wandModels[k]) wandModels[k].visible = (k === back);
     turretGhost.root.visible = false;
   }
   refreshWandBar();
@@ -5268,7 +5269,9 @@ let rotateHintDismissed = false;
 const LOOK_SENS = 0.008; // was 0.0036; ~2.22x so mobile look can keep up
 const LOOK_ACCEL = 0.12; // mild flick boost, up to ~2.5x the old rate
 const DPAD_DEAD = 0.14;
-const DPAD_FOLLOW = 1.0;
+// Light stick throws stay at a walk; full run by the rim (or a hair before it).
+const STICK_WALK_END = 0.58;
+const STICK_RUN_FULL = 0.92;
 const stickState = {
   originX: 0,
   originY: 0,
@@ -5278,6 +5281,17 @@ const stickState = {
   active: false,
   homeReady: false,
 };
+
+function stickMoveSpeed(analog) {
+  const a = Math.min(1, Math.max(0, analog));
+  if (a <= 0) return 0;
+  if (a <= STICK_WALK_END) {
+    return WALK_SPEED * (0.5 + 0.5 * (a / STICK_WALK_END));
+  }
+  if (a >= STICK_RUN_FULL) return RUN_SPEED;
+  const t = (a - STICK_WALK_END) / (STICK_RUN_FULL - STICK_WALK_END);
+  return WALK_SPEED + (RUN_SPEED - WALK_SPEED) * t;
+}
 
 function updateRotateHint() {
   if (!rotateOverlayEl) return;
@@ -5315,51 +5329,20 @@ window.addEventListener("touchstart", () => enableTouchMode(), { passive: true, 
 
 function measureDpadHome() {
   if (!touchDpad) return;
-  touchDpad.classList.remove("returning");
-  const prev = touchDpad.style.transform;
-  touchDpad.style.transition = "none";
-  touchDpad.style.transform = "";
   const r = touchDpad.getBoundingClientRect();
   stickState.homeX = r.left + r.width / 2;
   stickState.homeY = r.top + r.height / 2;
+  stickState.originX = stickState.homeX;
+  stickState.originY = stickState.homeY;
   stickState.rad = Math.max(24, Math.min(r.width, r.height) / 2);
   stickState.homeReady = r.width > 0 && r.height > 0;
-  touchDpad.style.transition = "";
-  if (stickState.active) {
-    placeDpadAtOrigin();
-  } else {
-    touchDpad.style.transform = "";
-  }
 }
 
-function setDpadOffset(ox, oy, animate) {
-  if (!touchDpad) return;
-  touchDpad.classList.toggle("returning", !!animate);
-  touchDpad.style.transform = (ox === 0 && oy === 0) ? "" : "translate(" + ox + "px, " + oy + "px)";
-}
-
-function placeDpadAtOrigin() {
-  setDpadOffset(stickState.originX - stickState.homeX, stickState.originY - stickState.homeY, false);
-}
-
-function resetDpadHome(animate) {
+function resetDpadHome() {
   stickState.active = false;
   stickState.originX = stickState.homeX;
   stickState.originY = stickState.homeY;
-  setDpadOffset(0, 0, animate);
   updateDpadNub(0, 0);
-}
-
-function clampStickOrigin(x, y) {
-  const rad = stickState.rad;
-  const minX = rad + 6;
-  const maxX = Math.max(minX, Math.min(innerWidth - rad - 6, innerWidth * 0.64));
-  const minY = rad + 6;
-  const maxY = Math.max(minY, innerHeight - rad - 6);
-  return {
-    x: Math.max(minX, Math.min(maxX, x)),
-    y: Math.max(minY, Math.min(maxY, y)),
-  };
 }
 
 function clearTouchPointers() {
@@ -5369,7 +5352,7 @@ function clearTouchPointers() {
   fireHeld = false;
   if (touchFireBtn) touchFireBtn.classList.remove("held");
   if (touchDpad) measureDpadHome();
-  resetDpadHome(false);
+  resetDpadHome();
 }
 
 function updateDpadNub(x, y) {
@@ -5381,36 +5364,23 @@ function updateDpadNub(x, y) {
 
 function applyStickFromPoint(clientX, clientY) {
   const rad = stickState.rad || 80;
-  const px = clientX - stickState.originX;
-  const py = clientY - stickState.originY;
-  const pmag = Math.hypot(px, py);
-  let dx = px / rad;
-  let dy = -py / rad; // up is forward (+)
+  const ox = stickState.homeX;
+  const oy = stickState.homeY;
+  const dx = (clientX - ox) / rad;
+  const dy = (oy - clientY) / rad; // up is forward (+)
   const mag = Math.hypot(dx, dy);
-
-  // CoD-style: once past the rim, the base follows so the finger stays on the edge.
-  if (mag > DPAD_FOLLOW && pmag > 0) {
-    const followR = rad * Math.max(1, DPAD_FOLLOW);
-    const clamped = clampStickOrigin(clientX - (px / pmag) * followR, clientY - (py / pmag) * followR);
-    stickState.originX = clamped.x;
-    stickState.originY = clamped.y;
-    placeDpadAtOrigin();
-    dx = (clientX - stickState.originX) / rad;
-    dy = (stickState.originY - clientY) / rad;
-  }
-
-  const mag2 = Math.hypot(dx, dy);
-  if (mag2 < DPAD_DEAD) {
+  if (mag < DPAD_DEAD) {
     touchStick.x = 0;
     touchStick.y = 0;
     updateDpadNub(0, 0);
-    return mag2;
+    return mag;
   }
-  const n = Math.min(1, mag2);
-  touchStick.x = (dx / mag2) * n;
-  touchStick.y = (dy / mag2) * n;
+  // Direction keeps tracking no matter how far the finger slides; the nub stays on the rim.
+  const n = Math.min(1, mag);
+  touchStick.x = (dx / mag) * n;
+  touchStick.y = (dy / mag) * n;
   updateDpadNub(touchStick.x, touchStick.y);
-  return mag2;
+  return mag;
 }
 
 function isUiControl(target) {
@@ -5567,17 +5537,8 @@ function pointerInMoveZone(target, clientX, clientY) {
 
 function beginMovePointer(e) {
   measureDpadHome();
-  if (touchDpad) touchDpad.classList.remove("returning");
-  const dist = Math.hypot(e.clientX - stickState.homeX, e.clientY - stickState.homeY);
-  if (dist <= stickState.rad * 1.02) {
-    stickState.originX = stickState.homeX;
-    stickState.originY = stickState.homeY;
-  } else {
-    const c = clampStickOrigin(e.clientX, e.clientY);
-    stickState.originX = c.x;
-    stickState.originY = c.y;
-    placeDpadAtOrigin();
-  }
+  stickState.originX = stickState.homeX;
+  stickState.originY = stickState.homeY;
   stickState.active = true;
   applyStickFromPoint(e.clientX, e.clientY);
   const capEl = touchDpad || document.getElementById("touch-move-zone");
@@ -5594,7 +5555,7 @@ function endMoveIfIdle() {
   touchStick.x = 0;
   touchStick.y = 0;
   if (!stickState.homeReady) measureDpadHome();
-  resetDpadHome(true);
+  resetDpadHome();
 }
 
 function onTouchPointerDown(e) {
@@ -5633,12 +5594,6 @@ window.addEventListener("pointerdown", onTouchPointerDown, { capture: true });
 window.addEventListener("pointermove", onTouchPointerMove, { capture: true });
 window.addEventListener("pointerup", onTouchPointerUp, { capture: true });
 window.addEventListener("pointercancel", onTouchPointerUp, { capture: true });
-if (touchDpad) {
-  touchDpad.addEventListener("transitionend", (e) => {
-    if (e.propertyName === "transform") touchDpad.classList.remove("returning");
-  });
-}
-
 document.addEventListener("touchmove", (e) => {
   if (!touchMode) return;
   const t = e.target;
@@ -5759,9 +5714,16 @@ function updatePlayer(dt) {
   const analog = Math.min(1, Math.hypot(touchStick.x, touchStick.y));
   const moving = tmpMove.lengthSq() > 0;
   if (moving) tmpMove.normalize();
-  const running = !!((keys.Shift || touchMode) && moving);
   const keyMove = !!(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD);
-  const speed = (running ? RUN_SPEED : WALK_SPEED) * (keyMove || !analog ? 1 : analog);
+  let speed;
+  if (keyMove) {
+    speed = (keys.Shift ? RUN_SPEED : WALK_SPEED);
+  } else if (analog) {
+    speed = stickMoveSpeed(analog);
+  } else {
+    speed = WALK_SPEED;
+  }
+  const running = moving && (keyMove ? !!keys.Shift : speed > (WALK_SPEED + RUN_SPEED) * 0.5);
   let vx = moving ? tmpMove.x * speed : 0;
   let vz = moving ? tmpMove.z * speed : 0;
   vx += playerKbX;
@@ -6266,8 +6228,16 @@ window.__dinoWand = {
   startPlay,
   get touchMode() { return touchMode; },
   get touchStick() { return touchStick; },
-  get touchRun() { return touchMode; },
+  get touchRun() { return false; },
   get stickState() { return stickState; },
+  stickMoveSpeed,
+  STICK_WALK_END,
+  STICK_RUN_FULL,
+  WALK_SPEED,
+  RUN_SPEED,
+  get lastWand() { return lastWand; },
+  get activeWand() { return activeWand; },
+  tryPlaceTurret,
   hostileUnderCrosshair,
   inShopZone,
   isCombatFrozen,

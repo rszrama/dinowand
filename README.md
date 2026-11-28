@@ -1,6 +1,6 @@
 # Dino Wand
 
-Version **1**. Each feature PR bumps `GAME_VERSION` in `index.html` by 1, then updates this line and [CHANGELOG.md](CHANGELOG.md).
+Version **2**. Each feature PR bumps `GAME_VERSION` in `index.html` by 1, then updates this line and [CHANGELOG.md](CHANGELOG.md).
 
 A low-poly first-person browser game: explore a village, shoot your wand, collect coins, and take down dinosaurs — including flying pterodactyls and the Ancient Tyrant.
 
@@ -33,7 +33,7 @@ A translucent bar just above the wand / turret buttons shows the direction of ho
 
 ### Mobile / touch
 
-- Left **joystick** to move (diagonals supported); movement always uses run speed. After you press it, that finger keeps steering even if you slide well off the pad — the stick follows so you can reverse quickly
+- Left **joystick** to move (diagonals supported). A light push walks; push to the edge of the stick to run. After you press it, that finger keeps steering even if you slide off the pad
 - Drag anywhere else that isn’t a button to look around
 - Auto-fires when a hostile is under the crosshair; hold **Fire** to shoot (or place a turret when that slot is active)
 - Tap wand / turret slots **1–4**; a **Buy** button appears in shop zones; **Pause** to pause
